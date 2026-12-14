@@ -41,16 +41,16 @@
     --bg: #0d1f16;
     --fg: #d3e0cf;
     --hi: #eef5ea;
-    --md: #4f7a5d;   /* markdown syntax */
+    --muted: #6c9679;
+    --rule: rgba(211, 224, 207, 0.16);
     --link: #9fdc86;
     --leaf: #3a7a3c;
     --leaf2: #6db35a;
     --wood: #8a6a3c;
-    --soil: #5e4c33;
-    --pot: #587062;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { background: var(--bg); color: var(--fg); }
+  html { background: var(--bg); color: var(--fg); scroll-behavior: smooth; scrollbar-width: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
   body {
     /* type and tree shrink with the window's height, so the page fits one screen */
     font: 300 clamp(12px, 1.6vh, 15px)/1.7 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -64,68 +64,300 @@
   ::selection { background: var(--leaf2); color: var(--hi); }
 
   main {
-    flex: 1; max-width: 64ch;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; z-index: 1;
+    width: 100%;
+    display: flex; flex-direction: column; align-items: center;
   }
+  .hero {
+    min-height: calc(100svh - 120px);
+    max-width: 64ch;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .hero-content {
+    margin-top: auto;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .hero-content > p:last-child { margin-bottom: 0; }
 
-  .path, footer { color: var(--md); }
+  .muted, footer { color: var(--muted); }
+  footer {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 64ch;
+    margin-top: 3.5em;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  footer .updated { margin-top: 0.9em; font-size: 0.9em; }
+  .hero-footer {
+    width: 100%;
+    margin: auto 0;
+    padding: 1em 0;
+    display: flex; flex-direction: column; align-items: center;
+    transition: opacity 0.45s ease;
+  }
+  .hero-footer hr { margin: 0 0 0.75em; }
+  .hero-footer .links { margin-bottom: 0; }
+  .hero-footer.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #leaves {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; image-rendering: pixelated; z-index: 10;
+  }
   h1 { color: var(--hi); font-size: 1.75em; font-weight: 500; line-height: 1.3; margin: .4em 0 .4em; }
   p { margin-bottom: .6em; }
   a {
     color: var(--link);
-    text-decoration: underline 1px var(--md);
+    text-decoration: underline 1px var(--muted);
     text-underline-offset: 4px;
-    white-space: nowrap;
   }
   a:hover, a:focus-visible { text-decoration-color: var(--link); outline: none; }
-  hr { border: 0; margin: 1em 0; color: var(--md); }
-  hr::after { content: "---"; }
-  .links a { margin: 0 1ch; }
+  hr { border: 0; border-top: 1px solid var(--rule); width: 100%; max-width: 18ch; margin: 0.6em 0 0.85em; }
+  .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2ch; }
+  .links a { white-space: nowrap; }
 
   /* the bonsai */
   .tree {
-    margin-top: 1em;
+    margin-top: 0.5em;
     font: 400 clamp(5px, min(2vw, 0.95vh), 12px)/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     text-align: left;
     user-select: none;
   }
   .tree i { font-style: normal; }
   .leaf { color: var(--leaf); } .leaf2 { color: var(--leaf2); }
-  .wood { color: var(--wood); } .soil { color: var(--soil); }
-  .pot  { color: var(--pot); }
+  .wood { color: var(--wood); }
+
+  /* hiking photo grid */
+  .hikes {
+    width: 100%;
+    max-width: 860px;
+    padding: 0.5em 0 2em;
+  }
+  .hike-grid {
+    columns: 2;
+    column-gap: 14px;
+  }
+  .hike-item {
+    break-inside: avoid;
+    margin-bottom: 14px;
+    overflow: hidden;
+    border-radius: 3px;
+    border: 1px solid var(--rule);
+    background: rgba(255, 255, 255, 0.02);
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.75s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hike-item.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .hike-item img {
+    width: 100%;
+    height: auto;
+    display: block;
+    transition: transform 0.5s ease;
+  }
+  .hike-item:hover img {
+    transform: scale(1.02);
+  }
+  .photo-note {
+    color: var(--muted);
+    font-size: 0.85em;
+    text-align: left;
+    margin-top: 0.4em;
+  }
+  .photo-label {
+    margin-top: 0;
+    margin-bottom: 0.6em;
+  }
+
+  /* projects */
+  .projects {
+    width: 100%;
+    max-width: 64ch;
+    padding: 4em 0 1em;
+    text-align: left;
+  }
+  .projects h2 {
+    color: var(--hi);
+    font-size: 1.2em;
+    font-weight: 500;
+    margin-bottom: 1.4em;
+    text-align: center;
+  }
+  .project {
+    padding: 1.4em 0;
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 2em;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .project.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .project:last-child {
+    border-bottom: 1px solid var(--rule);
+  }
+  .project-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.4em 1.5ch;
+    margin-bottom: 0.5em;
+  }
+  .project h3 {
+    color: var(--hi);
+    font-size: 1.05em;
+    font-weight: 500;
+  }
+  .project-meta {
+    color: var(--muted);
+    font-size: 0.88em;
+    white-space: nowrap;
+  }
+  .project p:last-child {
+    margin-bottom: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hike-item, .project { opacity: 1; transform: none; transition: none; }
+    .hike-item img { transition: none; }
+  }
 
   @media (max-width: 640px) {
     body { padding: 3vh 16px; }
+    .hike-grid { columns: 1; }
   }
 </style>
 </head>
 <body>
+<canvas id="leaves" aria-hidden="true"></canvas>
 
 <main>
-  <p class="path">~/shashwat/README.md</p>
-  <pre class="tree" id="tree" aria-hidden="true"></pre>
-  <h1>Shashwat Jaguri</h1>
-  <p>
-    I like building processors, from RTL down to layout. I study computer
-    engineering at the University of Michigan, where I co-founded
-    <a href="https://risc-m.github.io/website-home/">RISC-M</a>, our first VLSI and
-    computer architecture club. I've been a research assistant in the M-Bits Lab,
-    modeling <a href="https://github.com/Shash0watt/amx-for-gem5">Intel AMX in gem5</a>.
-    Currently I'm working on the layout of a custom 16-bit RISC-V processor using the TSCM 65nm PDK.
-  </p>
-  <p><a href="Shashwat_Jaguri_Resume.pdf">Résumé</a> <span class="path">PDF</span></p>
+  <section class="hero">
+    <div class="hero-content">
+      <pre class="tree" id="tree" aria-hidden="true"></pre>
+      <h1>Shashwat Jaguri</h1>
+      <p>
+        I like designing and building processors, and going on <a href="#hikes">challenging hikes</a>.
+        I study computer engineering at the University of Michigan, where I co-founded
+        <a href="https://risc-m.github.io/website-home/">RISC-M</a>, our VLSI and
+        computer architecture club. I've done performance modeling research in the
+        M-Bits Lab (<a href="https://github.com/Shash0watt/amx-for-gem5">Intel AMX in gem5</a>),
+        <a href="#eecs-470">RTL design</a> for a 2-way superscalar out-of-order processor, and
+        <a href="#eecs-427">TSMC 65nm layout</a> for a low-power 16-bit CPU with dedicated hardware accelerators built for autonomous navigation on the edge.
+      </p>
+      <p><a href="Shashwat_Jaguri_Resume.pdf">Resume</a> <span class="muted">PDF</span></p>
+    </div>
 
+    <div class="hero-footer" id="hero-footer">
+      <hr>
+      <p class="links">
+        <a href="mailto:sjaguri@umich.edu">Email</a>
+        <a href="https://github.com/Shash0watt" rel="me">GitHub</a>
+        <a href="https://www.linkedin.com/in/shashwatjaguri" rel="me">LinkedIn</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="hikes" class="hikes" aria-label="Hiking photos">
+    <p class="photo-note photo-label">hiking photo gallery</p>
+    <div class="hike-grid">
+      <figure class="hike-item"><img src="photos/hiking/20230628_092133.jpg" alt="Hiking photo from June 2023" loading="lazy" decoding="async"></figure>
+      <figure class="hike-item"><img src="photos/hiking/20250615_154317.jpg" alt="Hiking photo from June 2025" loading="lazy" decoding="async"></figure>
+      <figure class="hike-item"><img src="photos/hiking/20230628_092541.jpg" alt="Hiking photo from June 2023" loading="lazy" decoding="async"></figure>
+      <figure class="hike-item"><img src="photos/hiking/20240904_133026.jpg" alt="Hiking photo from September 2024" loading="lazy" decoding="async"></figure>
+      <figure class="hike-item"><img src="photos/hiking/20250615_155724(1)(1).jpg" alt="Hiking photo from June 2025" loading="lazy" decoding="async"></figure>
+      <figure class="hike-item"><img src="photos/hiking/20230702_144343(0).jpg" alt="Hiking photo from July 2023" loading="lazy" decoding="async"></figure>
+    </div>
+    <p class="photo-note">All photos taken by me. &copy; Shashwat Jaguri &mdash; if you use them, please credit me by name.</p>
+  </section>
+
+  <section id="projects" class="projects">
+    <h2>Projects</h2>
+
+    <article id="eecs-427" class="project">
+      <div class="project-head">
+        <h3>16-bit RISC CPU &amp; Edge Accelerator Layout</h3>
+        <span class="project-meta">EECS 427 · Fall 2026</span>
+      </div>
+      <p>
+        Designed a 2-stage pipelined 16-bit RISC CPU (203 MHz) and autonomous edge navigation
+        accelerator SoC (1 GHz) in TSMC 65nm on a 6-person team, using dual clock domains (CDC)
+        and memory-mapped CSR control. Completed full-custom layout of the register file, ALU,
+        and radix-4 log shifter in Cadence Virtuoso (DRC/LVS clean in Calibre), hand-integrated
+        the datapath with Innovus APR control logic, and integrated a digital SRAM PIM unit
+        (2-bit CNN inference), MAC unit, CORDIC unit, and working scratchpad in the accelerator domain.
+      </p>
+    </article>
+
+    <article id="eecs-470" class="project">
+      <div class="project-head">
+        <h3>Superscalar Out-of-Order RISC Processor</h3>
+        <span class="project-meta">EECS 470 · Spring 2026</span>
+      </div>
+      <p>
+        Designed and synthesized the RTL for a 2-way superscalar, 5-stage out-of-order LC2K core
+        on a 4-person team, cutting clock period from 30 ns to 12.4 ns over a 3-stage in-order
+        baseline. Implemented a micro-op queue decoupling address generation from memory access,
+        a set-associative I-cache, gshare branch predictor, 2-way banked BTB, and a custom
+        assembler and linker verified with trace-comparison testbenches.
+      </p>
+    </article>
+
+    <article id="pedal" class="project">
+      <div class="project-head">
+        <h3><a href="https://github.com/Shash0watt/Guitar-Effects-Pedal--The-I.S.M.A-">Digital Guitar Effects Pedal</a></h3>
+        <span class="project-meta">EECS 373 · Fall 2026</span>
+      </div>
+      <p>
+        Built a real-time DSP guitar effects pedal on an XMC4700 (Cortex-M4) MCU on a 3-person
+        team, implementing distortion, delay, and a tuner with ADC/DAC audio, rotary encoders,
+        addressable LEDs, and an LCD. Added audio looping and persistent user preset storage by
+        streaming audio buffers and configuration data to and from an SD card.
+      </p>
+    </article>
+  </section>
+</main>
+
+<footer>
   <hr>
-
   <p class="links">
     <a href="mailto:sjaguri@umich.edu">Email</a>
     <a href="https://github.com/Shash0watt" rel="me">GitHub</a>
     <a href="https://www.linkedin.com/in/shashwatjaguri" rel="me">LinkedIn</a>
   </p>
-</main>
-
-<footer>&lt;!-- Updated October 2026 --&gt;</footer>
+  <p class="updated">Updated December 2026</p>
+</footer>
 
 <script src="tree.js" defer></script>
+<script>
+  const heroFooter = document.getElementById("hero-footer");
+  if (heroFooter) {
+    const toggle = () => heroFooter.classList.toggle("is-hidden", scrollY > 24);
+    addEventListener("scroll", toggle, { passive: true });
+    toggle();
+  }
+  const items = document.querySelectorAll(".hike-item, .project");
+  if ("IntersectionObserver" in window && items.length) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("is-visible");
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.02 });
+    items.forEach((el, i) => {
+      el.style.transitionDelay = el.classList.contains("hike-item") ? `${(i % 2) * 90}ms` : "0ms";
+      io.observe(el);
+    });
+  } else {
+    items.forEach((el) => el.classList.add("is-visible"));
+  }
+</script>
 </body>
 </html>

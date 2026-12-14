@@ -1,18 +1,17 @@
-// A bonsai in its pot, drawn in text, its leaves moving in the wind. Every
-// character is four rays cast into a small scene of spheres (leaves), capsules
-// (wood) and boxes (the pot); whatever they hit is lit by a fixed sun and
-// picked from RAMP. After the ringed planet on ascii.rest by bas3line.
+// Ray-traced ASCII bonsai with wind animation (spheres for foliage, capsules for wood)
+// and sparse dithered falling leaves in the background.
+// Inspired by the ringed planet on ascii.rest by bas3line.
 
-const COLS = 72, FPS = 20;
+const COLS = 76, FPS = 20;
 const RAMP = " .,:-=+*#%@";
-const ANGLE = 0.6;  // which side of the tree faces us
-const PITCH = 0.22; // how far we look down on it
-const WIND = 1;     // how hard it blows
-const SEED = 17;    // change for a different tree
+const ANGLE = 0.10;
+const PITCH = 0.08;
+const WIND = 1;
+const SEED = 23;
 
 const unit = (v) => v.map((c) => c / Math.hypot(...v));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const SUN = unit([-0.5, 0.7, 0.5]); // in view space
+const SUN = unit([-0.55, 0.72, 0.42]);
 
 function mulberry32(a) {
   return () => {
@@ -26,45 +25,59 @@ function mulberry32(a) {
 // ---- view ----------------------------------------------------------------
 
 const cs = Math.cos(ANGLE), ss = Math.sin(ANGLE), cp = Math.cos(PITCH), sp = Math.sin(PITCH);
-// view space to tree space: undo the pitch, then the turn
 const toTree = ([x, y, z]) => {
   const y1 = cp * y + sp * z, z1 = -sp * y + cp * z;
   return [cs * x - ss * z1, y1, ss * x + cs * z1];
 };
-// and back, for the screen position of a point on the tree
 const toView = ([x, y, z]) => {
   const z1 = -ss * x + cs * z;
   return [cs * x + ss * z, cp * y - sp * z1, sp * y + cp * z1];
 };
 const X = toTree([1, 0, 0]), Y = toTree([0, 1, 0]), Z = toTree([0, 0, 1]);
 const DIR = toTree([0, 0, -1]), SUNT = toTree(SUN);
-const GUST = unit([X[0], 0, X[2]]); // the wind blows left to right across the screen
+const GUST = unit([X[0], 0, X[2]]);
 
 // ---- grow ----------------------------------------------------------------
-// Tree space: y up, the soil at y = 0, one unit = one row of text.
+// Tree space: y up, root base near y = 0, one unit = one row of text.
 
 const rand = mulberry32(SEED);
-const pads = [];   // foliage pads: { c: [x, y, z], r, phase, at: c moved by the wind, leaves }
-const wood = [];   // capsules: [ax, ay, az, bx, by, bz, r, then a bounding sphere: cx, cy, cz, R]
-const boxes = [];  // the pot: [x0, y0, z0, x1, y1, z1]
+const pads = []; // foliage pads: { c, vx, r, phase, at, leaves }
+const wood = []; // capsules: [ax, ay, az, bx, by, bz, r, cx, cy, cz, R]
 
-// A domed pad of small leaf clusters over a darker core, so the outline comes
-// out ragged and every cluster catches the light on its own. Each leaf is
-// [x, y, z, r, phase, then where the wind has it: x, y, z].
 function pad(c, spread, lift, n, size) {
-  const leaves = [[c[0], c[1] + lift * 0.35, c[2], Math.min(spread, lift) * 0.75]];
-  for (let i = 0; i < n; i++) {
-    const a = rand() * 2 * Math.PI, d = Math.sqrt(rand()) * spread, e = d / spread;
+  const leaves = [];
+  // Plush inner clusters for soft volume without a single rigid core sphere
+  for (let i = 0; i < Math.max(5, Math.floor(n / 5)); i++) {
+    const a = rand() * 2 * Math.PI, d = Math.sqrt(rand()) * spread * 0.48;
     leaves.push([
       c[0] + Math.cos(a) * d,
-      c[1] + (1 - e * e) * lift * (0.45 + 0.55 * rand()),
-      c[2] + Math.sin(a) * d,
-      size * (0.55 + 0.6 * rand()),
+      c[1] + lift * (0.28 + 0.38 * rand()),
+      c[2] + Math.sin(a) * d * 0.65,
+      size * (1.1 + 0.35 * rand()),
     ]);
   }
-  for (const s of leaves) s.push(rand() * 6.283, s[0], s[1], s[2]);
+  // Scalloped, billowy outer foliage tufts
+  for (let i = 0; i < n; i++) {
+    const a = rand() * 2 * Math.PI;
+    const d = Math.pow(rand(), 0.5) * spread * (0.85 + 0.28 * Math.sin(a * 4 + rand()));
+    const e = Math.min(1, d / (spread * 1.12));
+    const hTop = (1 - e * e * 0.82) * lift;
+    const yOff = hTop * (0.15 + 0.85 * rand()) - 0.1 * lift * e * rand();
+    leaves.push([
+      c[0] + Math.cos(a) * d,
+      c[1] + yOff,
+      c[2] + Math.sin(a) * d * 0.65,
+      size * (0.72 + 0.65 * (1 - 0.2 * e) * rand()),
+    ]);
+  }
+  const maxD = Math.max(1, spread);
+  for (const s of leaves) {
+    const dist = Math.hypot(s[0] - c[0], s[1] - c[1], s[2] - c[2]);
+    // [x, y, z, r, phase, wx, wy, wz, flutterWeight]
+    s.push(rand() * 6.283, s[0], s[1], s[2], 0.55 + 0.75 * Math.min(1, dist / maxD));
+  }
   const r = Math.max(...leaves.map(([x, y, z, s]) => Math.hypot(x - c[0], y - c[1], z - c[2]) + s));
-  pads.push({ c, r: r + 0.4, phase: rand() * 6.283, at: [...c], leaves });
+  pads.push({ c, vx: toView(c)[0], r: r + 1.2, phase: rand() * 6.283, at: [...c], leaves });
 }
 
 function branch(a, b, r) {
@@ -72,47 +85,94 @@ function branch(a, b, r) {
   wood.push([...a, ...b, r, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, half + r]);
 }
 
-// An S-curved trunk, thinning as it rises.
-const trunk = [];
-for (let i = 0; i <= 10; i++) {
-  const h = i / 10;
-  trunk.push([3.2 * Math.sin(h * 4.4), h * 24, 1.6 * Math.sin(h * 3.1), 1.4 - 0.9 * h]);
+function spline(ctrl, steps = 2) {
+  const pts = [];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = ctrl[Math.max(0, i - 1)];
+    const p1 = ctrl[i];
+    const p2 = ctrl[i + 1];
+    const p3 = ctrl[Math.min(ctrl.length - 1, i + 2)];
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      pts.push([0, 1, 2, 3].map((k) =>
+        0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
+      ));
+    }
+  }
+  pts.push(ctrl[ctrl.length - 1]);
+  for (let i = 1; i < pts.length; i++)
+    branch(pts[i - 1].slice(0, 3), pts[i].slice(0, 3), (pts[i - 1][3] + pts[i][3]) / 2);
+  return pts;
 }
-for (let i = 1; i < trunk.length; i++)
-  branch(trunk[i - 1].slice(0, 3), trunk[i].slice(0, 3), (trunk[i - 1][3] + trunk[i][3]) / 2);
 
-// A flared base and roots gripping the soil.
-branch([0, 0, 0], [0, 1.5, 0], 1.9);
-for (let k = 0; k < 5; k++) {
-  const a = k * 1.3 + rand();
-  branch([0, 0.4, 0], [Math.cos(a) * 4, 0, Math.sin(a) * 3], 0.6);
-}
+// Sculptural flared S-curved trunk
+spline([
+  [ 0.2,  0.2,  0.0, 2.60],
+  [-0.5,  3.2,  0.1, 1.85],
+  [-1.6,  7.6,  0.2, 1.45],
+  [-0.2, 12.6,  0.1, 1.25],
+  [ 1.6, 17.0, -0.1, 1.05],
+  [ 1.4, 21.4, -0.1, 0.85],
+  [ 0.0, 25.0,  0.0, 0.65],
+]);
 
-// Branches spiral up the trunk, each ending in a pad; the low ones reach furthest.
-for (let i = 3; i <= 8; i++) {
-  const a = i * 2.4 + rand() * 0.6;
-  const L = 5 + (9 - i) * 0.9 + rand() * 1.5;
-  const [x, y, z, r] = trunk[i];
-  const b1 = [x + Math.cos(a) * L * 0.55, y + 0.5 + rand(), z + Math.sin(a) * L * 0.55];
-  const b2 = [x + Math.cos(a) * L, b1[1] + 0.8 + rand(), z + Math.sin(a) * L];
-  branch([x, y, z], b1, r * 0.6);
-  branch(b1, b2, r * 0.4);
-  pad([b2[0], b2[1] + 0.3, b2[2]], 2.8 + L * 0.3, 2.4, 40, 1.15);
-  // long branches grow a second, smaller pad partway along
-  if (L > 7) pad([b1[0], b1[1] + 0.8, b1[2]], 2.2, 1.6, 18, 1);
-}
-const crown = trunk[trunk.length - 1];
-pad([crown[0], crown[1] + 0.4, crown[2]], 4.4, 3.4, 60, 1.2);
+// Wide grounded nebari root flare
+for (const rc of [
+  [[-0.8, 2.6,  0.2, 1.35], [-2.5, 0.8,  0.3, 1.05], [-5.4, 0.05,  0.3, 0.65]],
+  [[-0.5, 2.1,  0.5, 1.15], [-2.0, 0.6,  1.1, 0.85], [-4.0, 0.10,  1.4, 0.50]],
+  [[ 0.0, 2.1,  0.4, 1.20], [ 0.2, 0.6,  1.1, 0.85], [ 0.5, 0.15,  1.6, 0.50]],
+  [[ 0.9, 2.6,  0.2, 1.40], [ 2.8, 0.8,  0.3, 1.10], [ 6.2, 0.05,  0.2, 0.70]],
+  [[ 0.8, 2.1, -0.5, 1.15], [ 2.6, 0.6, -1.2, 0.85], [ 4.8, 0.05, -1.5, 0.50]],
+  [[-0.6, 2.1, -0.6, 1.10], [-2.2, 0.6, -1.5, 0.80], [-4.2, 0.05, -1.7, 0.48]],
+]) spline(rc);
 
-// A shallow rectangular pot on four feet, with soil inside the lip.
-boxes.push([-8, -3.2, -5, 8, 0, 5], [-8.6, -0.6, -5.6, 8.6, 0.2, 5.6]);
-for (const sx of [-1, 1]) for (const sz of [-1, 1])
-  boxes.push([sx > 0 ? 5.5 : -7, -4, sz > 0 ? 3 : -4.4, sx > 0 ? 7 : -5.5, -3.2, sz > 0 ? 4.4 : -3]);
-const POT = [-8.6, -4, -5.6, 8.6, 0.2, 5.6];
-const SOIL = [7.8, 4.8]; // half sizes of the soil on top of the lip
+// Lower-left sweeping bough + foliage cloud
+spline([
+  [ -1.4, 7.2, 0.2, 1.05],
+  [ -4.8, 7.6, 0.3, 0.80],
+  [ -9.2, 7.0, 0.3, 0.58],
+  [-12.5, 7.2, 0.2, 0.42],
+]);
+pad([-10.5, 7.8, 0.2], 5.6, 3.8, 52, 1.32);
+pad([-14.4, 7.4, 0.2], 3.4, 2.5, 28, 1.18);
+pad([ -6.6, 8.2, 0.2], 3.2, 2.4, 26, 1.15);
 
-// Fit the tree, with room for the leaves to blow about, into the grid.
-let left = Infinity, right = -Infinity, above = -Infinity, below = Infinity, high = 0, reach = 8.6;
+// Mid-lower-right sweeping bough + foliage cloud
+spline([
+  [-0.4, 11.4,  0.1, 0.92],
+  [ 3.4, 11.8,  0.0, 0.72],
+  [ 7.8, 12.0, -0.1, 0.54],
+  [10.8, 12.6, -0.1, 0.40],
+]);
+pad([10.5, 12.8, -0.1], 4.8, 3.2, 44, 1.24);
+pad([13.8, 12.4, -0.1], 2.8, 2.1, 22, 1.12);
+
+// Upper-right arching bough + foliage cloud
+spline([
+  [ 1.5, 16.8, -0.1, 0.90],
+  [ 5.2, 19.0, -0.2, 0.72],
+  [ 9.6, 20.0, -0.2, 0.56],
+  [13.4, 19.8, -0.2, 0.42],
+]);
+pad([11.8, 20.4, -0.2], 5.6, 4.0, 54, 1.32);
+pad([16.0, 19.8, -0.2], 3.5, 2.6, 28, 1.18);
+pad([ 8.4, 20.8, -0.2], 3.1, 2.5, 24, 1.15);
+
+// Upper-left crown limb + sweeping hero canopy
+spline([
+  [  1.2, 21.2, -0.1, 0.82],
+  [ -2.5, 22.6,  0.0, 0.68],
+  [ -7.0, 23.0,  0.1, 0.54],
+  [-10.4, 22.8,  0.1, 0.40],
+]);
+pad([ -1.0, 27.6,  0.0], 6.4, 5.4, 68, 1.42);
+pad([ -6.4, 25.2,  0.1], 5.6, 4.4, 56, 1.38);
+pad([-11.0, 23.2,  0.1], 4.6, 3.6, 44, 1.30);
+pad([  3.2, 26.2, -0.1], 4.0, 3.4, 38, 1.26);
+
+// Fit tree bounds into the character grid
+let left = Infinity, right = -Infinity, above = -Infinity, below = Infinity;
+let high = 0, low = 0, reach = 4;
 const extend = (p, r) => {
   const [x, y] = toView(p);
   (left = Math.min(left, x - r)), (right = Math.max(right, x + r));
@@ -120,21 +180,25 @@ const extend = (p, r) => {
 };
 for (const p of pads)
   for (const s of p.leaves) {
-    extend(s, s[3] + 1.6);
+    extend(s, s[3] + 2.0);
     high = Math.max(high, s[1] + s[3]);
-    reach = Math.max(reach, Math.hypot(s[0], s[2]) + s[3] + 1.6);
+    reach = Math.max(reach, Math.hypot(s[0], s[2]) + s[3] + 2.0);
   }
-for (const b of boxes) for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) extend([x, y, z], 0);
-const MID = (high + POT[1]) / 2;
-const BOUND = Math.hypot(reach, (high - POT[1]) / 2 + 1);
+for (const w of wood) {
+  extend([w[0], w[1], w[2]], w[6] + 0.4);
+  extend([w[3], w[4], w[5]], w[6] + 0.4);
+  low = Math.min(low, w[1] - w[6], w[4] - w[6]);
+  reach = Math.max(reach, Math.hypot(w[0], w[2]) + w[6], Math.hypot(w[3], w[5]) + w[6]);
+}
+const MID = (high + low) / 2;
+const BOUND = Math.hypot(reach, (high - low) / 2 + 1);
 const SCALE = (1.03 * (right - left)) / (COLS * 0.5);
 const ROWS = Math.ceil((above - below) / SCALE) + 1;
 const CX = (left + right) / 2, CY = (above + below) / 2;
 
 // ---- trace ---------------------------------------------------------------
 
-// Nearest hit along a ray: sets T, KIND (1 leaf, 2 wood, 3 pot) and the thing hit.
-let T = 0, KIND = 0, HIT = null, FACE = 0;
+let T = 0, KIND = 0, HIT = null;
 
 function sphere(o, d, cx, cy, cz, r) {
   const lx = o[0] - cx, ly = o[1] - cy, lz = o[2] - cz;
@@ -143,14 +207,13 @@ function sphere(o, d, cx, cy, cz, r) {
   return h < 0 ? -1 : -b - Math.sqrt(h);
 }
 
-// Does the ray come within r of a point, ahead of its origin or around it?
 function near(o, d, cx, cy, cz, r) {
   const lx = o[0] - cx, ly = o[1] - cy, lz = o[2] - cz;
   const b = lx * d[0] + ly * d[1] + lz * d[2], c = lx * lx + ly * ly + lz * lz - r * r;
   return b * b - c >= 0 && (b < 0 || c < 0);
 }
 
-// After Inigo Quilez's ray-capsule intersection.
+// Ray-capsule intersection (Inigo Quilez)
 function capsule(o, d, w) {
   const bax = w[3] - w[0], bay = w[4] - w[1], baz = w[5] - w[2];
   const oax = o[0] - w[0], oay = o[1] - w[1], oaz = o[2] - w[2];
@@ -167,19 +230,6 @@ function capsule(o, d, w) {
   const t = (-b - Math.sqrt(h)) / a, y = baoa + t * bard;
   if (y > 0 && y < baba) return t;
   return y <= 0 ? sphere(o, d, w[0], w[1], w[2], w[6]) : sphere(o, d, w[3], w[4], w[5], w[6]);
-}
-
-function box(o, d, b) {
-  let lo = -Infinity, hi = Infinity, face = 0;
-  for (let i = 0; i < 3; i++) {
-    const inv = 1 / d[i];
-    const t0 = (b[i] - o[i]) * inv, t1 = (b[i + 3] - o[i]) * inv;
-    const tn = t0 < t1 ? t0 : t1, tf = t0 < t1 ? t1 : t0;
-    if (tn > lo) (lo = tn), (face = i);
-    if (tf < hi) hi = tf;
-  }
-  FACE = face;
-  return lo <= hi && hi > 0 ? lo : Infinity;
 }
 
 function cast(o, d, any) {
@@ -203,19 +253,9 @@ function cast(o, d, any) {
       if (any) return true;
     }
   }
-  if (box(o, d, POT) < T) {
-    for (const b of boxes) {
-      const t = box(o, d, b);
-      if (t > 1e-3 && t < T) {
-        (T = t), (KIND = 3), (HIT = FACE);
-        if (any) return true;
-      }
-    }
-  }
   return KIND > 0;
 }
 
-// Brightness 0..1 into SHADE, and what was hit (0 for empty space), for one ray.
 let SHADE = 0;
 function sample(o, d, sun) {
   if (!near(o, d, 0, MID, 0, BOUND) || !cast(o, d, false)) return 0;
@@ -223,58 +263,60 @@ function sample(o, d, sun) {
   const P = [o[0] + d[0] * T, o[1] + d[1] * T, o[2] + d[2] * T];
   let N;
   if (kind === 1) N = [(P[0] - h[5]) / h[3], (P[1] - h[6]) / h[3], (P[2] - h[7]) / h[3]];
-  else if (kind === 2) {
+  else {
     const ba = [h[3] - h[0], h[4] - h[1], h[5] - h[2]], pa = [P[0] - h[0], P[1] - h[1], P[2] - h[2]];
     const u = Math.min(1, Math.max(0, dot(pa, ba) / dot(ba, ba)));
     N = [(pa[0] - u * ba[0]) / h[6], (pa[1] - u * ba[1]) / h[6], (pa[2] - u * ba[2]) / h[6]];
-  } else {
-    N = [0, 0, 0];
-    N[h] = d[h] > 0 ? -1 : 1;
   }
   const lam = dot(N, sun);
   const lit = lam > 0 && !cast([P[0] + N[0] * 0.05, P[1] + N[1] * 0.05, P[2] + N[2] * 0.05], sun, true) ? lam : 0;
   if (kind === 1) {
-    // leafy speckle, fixed to the leaf so it moves with it
     const q = [P[0] - h[5] + h[0], P[1] - h[6] + h[1], P[2] - h[7] + h[2]];
     const f = Math.sin(q[0] * 2.3 + Math.sin(q[2] * 1.9)) * Math.sin(q[1] * 3.1 + Math.sin(q[0] * 1.7)) * Math.sin(q[2] * 2.7 + q[1]);
     SHADE = (0.42 + 0.58 * lit) * (0.85 + 0.2 * f) * (0.85 - 0.15 * dot(N, d));
-  } else if (kind === 2) SHADE = 0.3 + 0.55 * lit;
-  else if (N[1] > 0 && Math.abs(P[0]) < SOIL[0] && Math.abs(P[2]) < SOIL[1]) {
-    SHADE = (0.18 + 0.25 * lit) * (0.8 + 0.4 * Math.sin(P[0] * 7.1) * Math.sin(P[2] * 5.3));
-    return 4;
-  } else SHADE = 0.28 + 0.5 * lit;
+  } else SHADE = 0.35 + 0.55 * lit;
   return kind;
 }
 
 // ---- wind ----------------------------------------------------------------
 
-// Slow gusts lean every pad downwind, the higher ones further, in a wave that
-// rolls across the tree; inside each pad the leaf clusters flutter on their own.
+function gustAt(t) {
+  const swell = Math.pow(0.5 + 0.5 * Math.sin(t * 0.27), 1.8);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 0.67 + 1.9);
+  return WIND * (0.15 + 0.95 * swell * (0.45 + 0.55 * pulse));
+}
+
 function blow(t) {
-  const gust = WIND * (0.55 + 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1));
+  const g = gustAt(t);
   for (const p of pads) {
     const h = Math.max(0, p.c[1]) / high;
-    const wave = Math.sin(t * 1.3 - toView(p.c)[0] * 0.18 + p.phase * 0.4);
-    const lean = (0.25 + 0.75 * h) * (0.9 * gust + 0.35 * WIND * wave);
-    const dx = GUST[0] * lean, dz = GUST[2] * lean, dy = -0.12 * Math.abs(lean);
+    const flex = 0.18 + 0.82 * h * h;
+    const wave = Math.sin(t * 1.15 - p.vx * 0.14 + p.phase * 0.35);
+    const secondary = Math.sin(t * 2.1 - p.vx * 0.22 + p.phase);
+    const lean = flex * (1.25 * g + (0.28 + 0.45 * g) * wave + 0.12 * g * secondary);
+    const dx = GUST[0] * lean, dz = GUST[2] * lean;
+    const dy = -0.14 * lean * lean * Math.sign(lean || 1) + 0.12 * flex * (0.3 + g) * secondary;
     p.at[0] = p.c[0] + dx, p.at[1] = p.c[1] + dy, p.at[2] = p.c[2] + dz;
     for (const s of p.leaves) {
-      const f = 0.22 * (0.4 + gust) * Math.sin(t * 4.3 + s[4]);
-      s[5] = s[0] + dx + GUST[0] * f;
-      s[6] = s[1] + dy + 0.12 * (0.4 + gust) * Math.sin(t * 3.1 + s[4] * 1.7);
-      s[7] = s[2] + dz + GUST[2] * f;
+      const amp = (0.14 + 0.36 * g) * s[8];
+      const fx = amp * Math.sin(t * 3.4 + s[4] - p.vx * 0.1);
+      const fy = amp * 0.65 * Math.sin(t * 2.7 + s[4] * 1.5);
+      const fz = amp * 0.45 * Math.cos(t * 3.1 + s[4] * 0.8);
+      s[5] = s[0] + dx + GUST[0] * fx + Z[0] * fz;
+      s[6] = s[1] + dy + fy;
+      s[7] = s[2] + dz + GUST[2] * fx + Z[2] * fz;
     }
   }
 }
 
 // ---- draw ----------------------------------------------------------------
 
-const CLASS = ["", "leaf", "wood", "pot", "soil"];
+const CLASS = ["", "leaf", "wood"];
 
 function frame(t) {
   blow(t);
   let html = "";
-  const o = [0, 0, 0], count = [0, 0, 0, 0, 0];
+  const o = [0, 0, 0], count = [0, 0, 0];
   for (let r = 0; r < ROWS; r++) {
     let run = "";
     for (let c = 0; c < COLS; c++) {
@@ -293,8 +335,7 @@ function frame(t) {
         let i = Math.min(RAMP.length - 1, Math.max(1, Math.round(v * (RAMP.length - 1))));
         if (PAPER) i = Math.max(2, RAMP.length - i);
         ch = RAMP[i];
-        let kind = 1;
-        for (let i = 2; i < 5; i++) if (count[i] > count[kind]) kind = i;
+        const kind = count[2] > count[1] ? 2 : 1;
         cls = kind === 1 && v > 0.55 ? "leaf2" : CLASS[kind];
       }
       if (cls !== run) {
@@ -310,8 +351,110 @@ function frame(t) {
   return html;
 }
 
+// ---- background dithered falling leaves ----------------------------------
+
+const leafCanvas = document.getElementById("leaves");
+const lctx = leafCanvas ? leafCanvas.getContext("2d") : null;
+const PIXEL = 3;
+const BAYER4 = [
+   0,  8,  2, 10,
+  12,  4, 14,  6,
+   3, 11,  1,  9,
+  15,  7, 13,  5,
+];
+const falling = [];
+let lw = 0, lh = 0, nextLeaf = 1.2;
+
+function resizeLeaves() {
+  if (!leafCanvas) return;
+  lw = Math.max(1, Math.ceil(innerWidth / PIXEL));
+  lh = Math.max(1, Math.ceil(innerHeight / PIXEL));
+  leafCanvas.width = lw;
+  leafCanvas.height = lh;
+}
+if (leafCanvas) {
+  resizeLeaves();
+  addEventListener("resize", resizeLeaves);
+}
+
+function spawnLeaf(now) {
+  const rect = el.getBoundingClientRect();
+  const p = pads[Math.floor(Math.random() * pads.length)];
+  const s = p.leaves[Math.floor(Math.random() * p.leaves.length)];
+  const [vx, vy] = toView([s[5], s[6], s[7]]);
+  const u = ((vx - CX) / (0.5 * SCALE) + COLS / 2) / COLS;
+  const v = (ROWS / 2 - (vy - CY) / SCALE) / ROWS;
+  const sx = rect.left + u * rect.width;
+  const sy = rect.top + v * rect.height;
+  falling.push({
+    x: sx / PIXEL,
+    y: sy / PIXEL,
+    vx: 2.0 + Math.random() * 2.5 + gustAt(now) * 3.0,
+    vy: 6.0 + Math.random() * 4.0,
+    age: 0,
+    size: 3.0 + Math.random() * 1.4,
+    phase: Math.random() * 6.283,
+    spin: (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.6),
+    tumble: 0.9 + Math.random() * 0.8,
+    alpha: 0.55 + Math.random() * 0.22,
+  });
+}
+
+function stepLeaves(dt, now) {
+  if (!lctx) return;
+  lctx.clearRect(0, 0, lw, lh);
+  const g = gustAt(now);
+  if (now >= nextLeaf && falling.length < 5) {
+    spawnLeaf(now);
+    nextLeaf = now + (2.2 + Math.random() * 2.4) / (0.75 + 0.5 * g);
+  }
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const lf = falling[i];
+    lf.age += dt;
+    const sway = Math.sin(now * 1.3 + lf.phase) * 4.8;
+    lf.x += (lf.vx + g * 8.5 + sway) * dt;
+    lf.y += (lf.vy + Math.cos(now * 1.6 + lf.phase) * 1.3) * dt;
+    if (lf.y > lh + 10 || lf.x > lw + 12 || lf.x < -12) {
+      falling.splice(i, 1);
+      continue;
+    }
+    const fadeIn = Math.min(1, lf.age / 0.55);
+    const fadeOut = Math.min(1, (lh - lf.y) / 28);
+    const vis = lf.alpha * fadeIn * fadeOut;
+    if (vis <= 0.02) continue;
+
+    const ang = lf.phase + now * lf.spin;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const flip = 0.35 + 0.65 * Math.abs(Math.cos(now * lf.tumble + lf.phase));
+    const rx = lf.size, ry = lf.size * 0.52 * flip;
+    const R = Math.ceil(rx) + 1;
+    const cx = Math.round(lf.x), cy = Math.round(lf.y);
+
+    for (let py = cy - R; py <= cy + R; py++) {
+      if (py < 0 || py >= lh) continue;
+      for (let px = cx - R; px <= cx + R; px++) {
+        if (px < 0 || px >= lw) continue;
+        const dx = px - lf.x, dy = py - lf.y;
+        const lx = dx * ca + dy * sa;
+        const ly = -dx * sa + dy * ca;
+        const u = lx / rx;
+        if (Math.abs(u) >= 1) continue;
+        const pinch = Math.max(0.15, 1 - 0.55 * u * u);
+        const v = ly / (ry * pinch);
+        const d2 = u * u + v * v;
+        if (d2 >= 1) continue;
+        const density = (1 - d2 * 0.65) * vis;
+        const thresh = (BAYER4[((py & 3) << 2) | (px & 3)] + 0.5) / 16;
+        if (density > thresh) {
+          lctx.fillStyle = (lx * -0.5 + ly * -0.7 > -0.2 && flip > 0.55) ? "#6db35a" : "#3a7a3c";
+          lctx.fillRect(px, py, 1, 1);
+        }
+      }
+    }
+  }
+}
+
 const el = document.getElementById("tree");
-// Dark ink on a light page: dense characters read as shadow, so flip the ramp.
 const PAPER = (() => {
   const [r, g, b] = getComputedStyle(el).color.match(/[\d.]+/g).map(Number);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
@@ -324,8 +467,10 @@ const tick = (now) => {
   const dt = now - last;
   if (dt < 1000 / FPS - 2) return;
   last = now;
-  t += Math.min(dt, 100) / 1000;
+  const step = Math.min(dt, 100) / 1000;
+  t += step;
   draw();
+  stepLeaves(step, t);
 };
 const run = () => {
   const go = !document.hidden && !still.matches;
