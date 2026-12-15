@@ -367,14 +367,15 @@ let lw = 0, lh = 0, nextLeaf = 0.15;
 
 function resizeLeaves() {
   if (!leafCanvas) return;
-  lw = Math.max(1, Math.ceil(innerWidth / PIXEL));
-  lh = Math.max(1, Math.ceil(innerHeight / PIXEL));
+  lw = Math.max(1, Math.ceil(leafCanvas.clientWidth / PIXEL));
+  lh = Math.max(1, Math.ceil(leafCanvas.clientHeight / PIXEL));
   leafCanvas.width = lw;
   leafCanvas.height = lh;
 }
 if (leafCanvas) {
   resizeLeaves();
   addEventListener("resize", resizeLeaves);
+  if ("ResizeObserver" in window) new ResizeObserver(resizeLeaves).observe(document.body);
 }
 
 function spawnLeaf(now) {
@@ -384,14 +385,15 @@ function spawnLeaf(now) {
   const [vx, vy] = toView([s[5], s[6], s[7]]);
   const u = ((vx - CX) / (0.5 * SCALE) + COLS / 2) / COLS;
   const v = (ROWS / 2 - (vy - CY) / SCALE) / ROWS;
-  const sx = rect.left + u * rect.width;
-  const sy = rect.top + v * rect.height;
+  const sx = rect.left + scrollX + u * rect.width;
+  const sy = rect.top + scrollY + v * rect.height;
   falling.push({
     x: sx / PIXEL,
     y: sy / PIXEL,
     vx: 2.0 + Math.random() * 2.5 + gustAt(now) * 3.0,
     vy: 6.0 + Math.random() * 4.0,
     age: 0,
+    life: 9 + Math.random() * 6,
     size: 2.0 + Math.random() * 0.9,
     phase: Math.random() * 6.283,
     spin: (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.6),
@@ -414,12 +416,12 @@ function stepLeaves(dt, now) {
     const sway = Math.sin(now * 1.3 + lf.phase) * 4.8;
     lf.x += (lf.vx + g * 8.5 + sway) * dt;
     lf.y += (lf.vy + Math.cos(now * 1.6 + lf.phase) * 1.3) * dt;
-    if (lf.y > lh + 10 || lf.x > lw + 12 || lf.x < -12) {
+    if (lf.age > lf.life || lf.y > lh + 10 || lf.x > lw + 12 || lf.x < -12) {
       falling.splice(i, 1);
       continue;
     }
     const fadeIn = Math.min(1, lf.age / 0.55);
-    const fadeOut = Math.min(1, (lh - lf.y) / 28);
+    const fadeOut = Math.min(1, (lf.life - lf.age) / 1.8, (lh - lf.y) / 28);
     const vis = lf.alpha * fadeIn * fadeOut;
     if (vis <= 0.02) continue;
 
