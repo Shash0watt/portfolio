@@ -390,7 +390,7 @@ function spawnLeaf(now) {
   falling.push({
     x: sx / PIXEL,
     y: sy / PIXEL,
-    vx: 2.0 + Math.random() * 2.5 + gustAt(now) * 3.0,
+    vx: (Math.random() - 0.5) * 1.2 + gustAt(now) * 0.6,
     vy: 6.0 + Math.random() * 4.0,
     age: 0,
     life: 9 + Math.random() * 6,
@@ -413,8 +413,8 @@ function stepLeaves(dt, now) {
   for (let i = falling.length - 1; i >= 0; i--) {
     const lf = falling[i];
     lf.age += dt;
-    const sway = Math.sin(now * 1.3 + lf.phase) * 4.8;
-    lf.x += (lf.vx + g * 8.5 + sway) * dt;
+    const sway = Math.sin(now * 1.3 + lf.phase) * 2.4;
+    lf.x += (lf.vx + g * 2.2 + sway) * dt;
     lf.y += (lf.vy + Math.cos(now * 1.6 + lf.phase) * 1.3) * dt;
     if (lf.age > lf.life || lf.y > lh + 10 || lf.x > lw + 12 || lf.x < -12) {
       falling.splice(i, 1);
