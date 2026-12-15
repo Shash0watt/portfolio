@@ -363,7 +363,7 @@ const BAYER4 = [
   15,  7, 13,  5,
 ];
 const falling = [];
-let lw = 0, lh = 0, nextLeaf = 1.2;
+let lw = 0, lh = 0, nextLeaf = 0.15;
 
 function resizeLeaves() {
   if (!leafCanvas) return;
@@ -392,7 +392,7 @@ function spawnLeaf(now) {
     vx: 2.0 + Math.random() * 2.5 + gustAt(now) * 3.0,
     vy: 6.0 + Math.random() * 4.0,
     age: 0,
-    size: 3.0 + Math.random() * 1.4,
+    size: 2.0 + Math.random() * 0.9,
     phase: Math.random() * 6.283,
     spin: (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.6),
     tumble: 0.9 + Math.random() * 0.8,
@@ -404,9 +404,9 @@ function stepLeaves(dt, now) {
   if (!lctx) return;
   lctx.clearRect(0, 0, lw, lh);
   const g = gustAt(now);
-  if (now >= nextLeaf && falling.length < 5) {
+  if (now >= nextLeaf && falling.length < 45) {
     spawnLeaf(now);
-    nextLeaf = now + (2.2 + Math.random() * 2.4) / (0.75 + 0.5 * g);
+    nextLeaf = now + (0.22 + Math.random() * 0.24) / (0.75 + 0.5 * g);
   }
   for (let i = falling.length - 1; i >= 0; i--) {
     const lf = falling[i];
