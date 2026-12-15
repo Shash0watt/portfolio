@@ -408,7 +408,7 @@ function stepLeaves(dt, now) {
   const g = gustAt(now);
   if (now >= nextLeaf && falling.length < 45) {
     spawnLeaf(now);
-    nextLeaf = now + (0.22 + Math.random() * 0.24) / (0.75 + 0.5 * g);
+    nextLeaf = now + (0.44 + Math.random() * 0.48) / (0.75 + 0.5 * g);
   }
   for (let i = falling.length - 1; i >= 0; i--) {
     const lf = falling[i];
